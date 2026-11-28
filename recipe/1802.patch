@@ -1,0 +1,40 @@
+From ed54ae099342d46b7f21b7a69884f9e931c6c7b1 Mon Sep 17 00:00:00 2001
+From: Axel Huebl <axel.huebl@plasma.ninja>
+Date: Fri, 27 Nov 2026 23:09:08 -0800
+Subject: [PATCH] Tests: Gauss3D Invariance pt Tolerance in SP
+
+In single precision, Gauss3D rounds pt to multiples of
+ulp(gamma) / beta_gamma, because the transformation back to fixed s
+subtracts two values close to -gamma (#1705). Here that is 1.5e-7 or
+1.7e-3 of the rms kick, above the tolerance of 1e-3. Allow 3e-3 of the
+rms kick for pt of Gauss3D in single precision.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01KvQT1sqAjSdmxzbtqzrEB6
+---
+ tests/python/test_gauss_space_charge_invariance.py | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/tests/python/test_gauss_space_charge_invariance.py b/tests/python/test_gauss_space_charge_invariance.py
+index 97b546c59..46f6719ff 100644
+--- a/tests/python/test_gauss_space_charge_invariance.py
++++ b/tests/python/test_gauss_space_charge_invariance.py
+@@ -74,6 +74,14 @@ def test_gauss_space_charge_follows_the_bunch(model):
+     for p, kick in centered.items():
+         rms = np.sqrt(np.mean(kick**2))
+         assert rms > 0.0, f"{model}: no {p} kick"
++        atol = rtol * rms
++        if Config.precision == "SINGLE" and model == "Gauss3D" and p == "momentum_t":
++            # FIXME: Gauss3D kicks at fixed t, and the transformation back to fixed s
++            # rounds pt to multiples of ulp(gamma) / beta_gamma, here 1.5e-7 or 1.7e-3
++            # of the rms kick. A particle of the shifted bunch can round to the
++            # neighboring multiple.
++            #   https://github.com/BLAST-ImpactX/impactx/issues/1705
++            atol = 3.0e-3 * rms
+         np.testing.assert_allclose(
+-            shifted[p], kick, rtol=0.0, atol=rtol * rms, err_msg=f"{model}: {p}"
++            shifted[p], kick, rtol=0.0, atol=atol, err_msg=f"{model}: {p}"
+         )
+-- 
+2.43.0
+
